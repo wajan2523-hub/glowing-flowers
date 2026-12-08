@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Glowing 3D Lilies</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+    body {
+      background: radial-gradient(circle at 70% 50%, #1a0630 0%, #05010a 100%);
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+      font-family: 'Courier New', Courier, monospace;
+      color: #e0b3ff;
+      transition: background 0.8s ease;
+    }
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+    }
+    #code-panel {
+      position: fixed;
+      top: 24px;
+      left: 24px;
+      bottom: 24px;
+      width: 42%;
+      max-width: 460px;
+      background: rgba(12, 4, 24, 0.68);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(217, 102, 255, 0.35);
+      border-radius: 16px;
+      padding: 18px;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 0 25px rgba(194, 77, 255, 0.2);
+      transition: border-color 0.5s ease;
+    }
+    .window-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 12px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+      margin-bottom: 12px;
+      font-size: 13px;
+      color: #ff99ff;
+    }
+    .dots-group {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+    }
+    .red { background: #ff5f56; }
+    .yellow { background: #ffbd2e; }
+    .green { background: #27c93f; }
+    .color-controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .color-btn {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.4);
+      cursor: pointer;
+      transition: transform 0.2s ease;
+    }
+    .color-btn:hover, .color-btn.active {
+      transform: scale(1.22);
+      border-color: #ffffff;
+    }
+    pre {
+      flex: 1;
+      overflow-y: auto;
+      font-size: 12px;
+      line-height: 1.55;
+      color: #e6ccff;
+      white-space: pre-wrap;
+      direction: ltr;
+      text-align: left;
+    }
+    @media (max-width: 700px) {
+      #code-panel {
+        width: calc(100% - 32px);
+        height: 38%;
+        top: auto;
+        left: 16px;
+        bottom: 16px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <div id="code-panel">
+    <div class="window-header">
+      <div class="dots-group">
+        <span class="dot red"></span>
+        <span class="dot yellow"></span>
+        <span class="dot green"></span>
+        <span id="file-title" style="margin-left: 6px;">glowing-lilies.js</span>
+      </div>
+      <div class="color-controls">
+        <button class="color-btn active" data-theme="purple" style="background: #d966ff; box-shadow: 0 0 8px #d966ff;"></button>
+        <button class="color-btn" data-theme="cyan" style="background: #00e5ff; box-shadow: 0 0 8px #00e5ff;"></button>
+        <button class="color-btn" data-theme="gold" style="background: #ffbe33; box-shadow: 0 0 8px #ffbe33;"></button>
+        <button class="color-btn" data-theme="rose" style="background: #ff2a7a; box-shadow: 0 0 8px #ff2a7a;"></button>
+      </div>
+    </div>
+    <pre id="code-display"></pre>
+  </div>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+
+    const themes = {
+      purple: {
+        hexStr: '0xd966ff',
+        petals: [0xd966ff, 0xc24dff, 0xe085ff],
+        core: 0xff1a8c,
+        wire: 0xffb3ff,
+        light: 0xff66ff,
+        particles: 0xff99ff,
+        bg: 'radial-gradient(circle at 70% 50%, #1a0630 0%, #05010a 100%)',
+        border: 'rgba(217, 102, 255, 0.4)'
+      },
+      cyan: {
+        hexStr: '0x00e5ff',
+        petals: [0x00e5ff, 0x00b8d4, 0x66f2ff],
+        core: 0x00ffaa,
+        wire: 0xb3f7ff,
+        light: 0x00e5ff,
+        particles: 0x80f5ff,
+        bg: 'radial-gradient(circle at 70% 50%, #042230 0%, #02080d 100%)',
+        border: 'rgba(0, 229, 255, 0.4)'
+      },
+      gold: {
+        hexStr: '0xffbe33',
+        petals: [0xffbe33, 0xff9900, 0xffd666],
+        core: 0xff4d00,
+        wire: 0xffe699,
+        light: 0xffaa00,
+        particles: 0xffdf80,
+        bg: 'radial-gradient(circle at 70% 50%, #2b1a04 0%, #0a0601 100%)',
+        border: 'rgba(255, 190, 51, 0.4)'
+      },
+      rose: {
+        hexStr: '0xff2a7a',
+        petals: [0xff2a7a, 0xe6005c, 0xff66a3],
+        core: 0xffcc00,
+        wire: 0xffb3d1,
+        light: 0xff2a7a,
+        particles: 0xff80b3,
+        bg: 'radial-gradient(circle at 70% 50%, #2e0516 0%, #0a0105 100%)',
+        border: 'rgba(255, 42, 122, 0.4)'
+      }
+    };
+
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x070112, 0.035);
+
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.set(0, 1.5, 9.5);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.toneMapping = THREE.ReinhardToneMapping;
+    document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+    const composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    composer.addPass(new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 1.35, 0.55, 0.15));
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+
+    scene.add(new THREE.AmbientLight(0x2a1045, 2));
+    const pointLight = new THREE.PointLight(0xff66ff, 8, 20);
+    pointLight.position.set(2, 3, 4);
+    scene.add(pointLight);
+
+    function createPetalGeometry() {
+      const geom = new THREE.PlaneGeometry(0.85, 2.3, 12, 24);
+      const pos = geom.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        let x = pos.getX(i);
+        let y = pos.getY(i) + 1.15;
+        const progress = y / 2.3;
+        x *= Math.sin(progress * Math.PI) * 1.15;
+        const z = Math.sin(progress * Math.PI) * 0.35 - Math.pow(progress, 2.2) * 0.75 - Math.abs(x) * 0.25;
+        pos.setXYZ(i, x, y, z);
+      }
+      geom.computeVertexNormals();
+      return geom;
+    }
+
+    const petalGeometry = createPetalGeometry();
+    const petalMaterials = [];
+    const wireMaterials = [];
+    const tipMaterials = [];
+
+    function createLilyFlower(scale = 1, colorHex = 0xd966ff, coreHex = 0xff1a8c) {
+      const flowerGroup = new THREE.Group();
+      const petalMaterial = new THREE.MeshStandardMaterial({
+        color: colorHex, emissive: colorHex, emissiveIntensity: 0.45, roughness: 0.3, side: THREE.DoubleSide
+      });
+      const wireframeMaterial = new THREE.MeshBasicMaterial({
+        color: 0xffb3ff, wireframe: true, transparent: true, opacity: 0.18
+      });
+
+      petalMaterials.push(petalMaterial);
+      wireMaterials.push(wireframeMaterial);
+
+      const petals = [];
+      for (let i = 0; i < 6; i++) {
+        const pivot = new THREE.Group();
+        const mesh = new THREE.Mesh(petalGeometry, petalMaterial);
+        mesh.add(new THREE.Mesh(petalGeometry, wireframeMaterial));
+        const isOuter = i % 2 === 0;
+        pivot.rotation.y = (i * Math.PI) / 3;
+        mesh.rotation.x = isOuter ? 0.65 : 0.45;
+        if (!isOuter) mesh.scale.set(0.9, 0.95, 0.9);
+        pivot.add(mesh);
+        flowerGroup.add(pivot);
+        petals.push({ mesh, baseAngle: mesh.rotation.x });
+      }
+
+      const stamenMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      const tipMat = new THREE.MeshBasicMaterial({ color: coreHex });
+      tipMaterials.push(tipMat);
+
+      for (let i = 0; i < 6; i++) {
+        const angle = (i * Math.PI) / 3 + 0.2;
+        const curve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(0, 0, 0),
+          new THREE.Vector3(Math.cos(angle) * 0.2, 0.6, Math.sin(angle) * 0.2),
+          new THREE.Vector3(Math.cos(angle) * 0.35, 1.15, Math.sin(angle) * 0.35)
+        ]);
+        const tip = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), tipMat);
+        tip.position.copy(curve.getPoint(1));
+        flowerGroup.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 8, 0.015, 6, false), stamenMat), tip);
+      }
+
+      flowerGroup.scale.setScalar(scale);
+      flowerGroup.userData.petals = petals;
+      return flowerGroup;
+    }
+
+    const bouquet = new THREE.Group();
+    bouquet.position.x = window.innerWidth > 700 ? 1.8 : 0;
+    bouquet.position.y = window.innerWidth > 700 ? 0 : 1.2;
+    scene.add(bouquet);
+
+    const flowerConfigs = [
+      { pos: [-0.85, 1.3, 0.2], rot: [0.35, 0.3, 0.3], scale: 1.05, color: 0xd966ff },
+      { pos: [0.95, 0.5, 0.4],  rot: [0.45, -0.4, -0.35], scale: 0.95, color: 0xc24dff },
+      { pos: [-0.7, -0.7, 0.5], rot: [0.5, 0.2, 0.4], scale: 0.85, color: 0xe085ff }
+    ];
+
+    const flowers = [];
+    flowerConfigs.forEach((cfg) => {
+      const flower = createLilyFlower(cfg.scale, cfg.color);
+      flower.position.set(...cfg.pos);
+      flower.rotation.set(...cfg.rot);
+      bouquet.add(flower);
+      flowers.push(flower);
+
+      const stemCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(cfg.pos[0] * 0.15, -4.5, 0),
+        new THREE.Vector3(cfg.pos[0] * 0.5, (cfg.pos[1] - 4.5) * 0.5, cfg.pos[2] * 0.5),
+        new THREE.Vector3(cfg.pos[0], cfg.pos[1], cfg.pos[2])
+      ]);
+      const stemMat = new THREE.MeshStandardMaterial({ color: 0x1a5c45, emissive: 0x0d3b2e, emissiveIntensity: 0.6 });
+      bouquet.add(new THREE.Mesh(new THREE.TubeGeometry(stemCurve, 20, 0.055, 8, false), stemMat));
+    });
+
+    const leafMat = new THREE.MeshStandardMaterial({ color: 0x1f7a5c, emissive: 0x104d3a, emissiveIntensity: 0.5, side: THREE.DoubleSide });
+    for (let i = 0; i < 6; i++) {
+      const leaf = new THREE.Mesh(petalGeometry, leafMat);
+      leaf.scale.set(0.45, 0.65, 0.45);
+      leaf.position.set((i % 2 === 0 ? -0.1 : 0.1), -1.2 - i * 0.45, 0);
+      leaf.rotation.set(0.8, i * 1.1, (i % 2 === 0 ? 0.6 : -0.6));
+      bouquet.add(leaf);
+    }
+
+    const particlesGeom = new THREE.BufferGeometry();
+    const posArray = new Float32Array(360);
+    for (let i = 0; i < 360; i++) posArray[i] = (Math.random() - 0.5) * 9;
+    particlesGeom.setAttribute('position', new THREE.BufferAttribute(posArray, 3));
+    const particlesMat = new THREE.PointsMaterial({ size: 0.05, color: 0xff99ff, transparent: true, opacity: 0.8 });
+    const particlesMesh = new THREE.Points(particlesGeom, particlesMat);
+    scene.add(particlesMesh);
+
+    const codeDisplay = document.getElementById('code-display');
+    function getCodeText(hexString) {
+      return `// 3D Glowing Lilies - Three.js
+const scene = new THREE.Scene();
+const bloom = new UnrealBloomPass(
+  resolution, 1.35, 0.55, 0.15
+);
+
+function createLilyFlower(scale, color) {
+  const petalMat = new THREE.MeshStandardMaterial({
+    color: ${hexString},
+    emissive: ${hexString},
+    emissiveIntensity: 0.45
+  });
+
+  for (let i = 0; i < 6; i++) {
+    const petal = new THREE.Mesh(geometry, petalMat);
+    petal.rotation.y = (i * Math.PI) / 3;
+    flowerGroup.add(petal);
+  }
+  return flowerGroup;
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+  bouquet.rotation.y = Math.sin(time * 0.5) * 0.25;
+  composer.render();
+}`;
+    }
+
+    let currentCode = getCodeText('0xd966ff');
+    let charIndex = 0;
+    let typingDone = false;
+    function typeCode() {
+      if (charIndex < currentCode.length) {
+        codeDisplay.textContent += currentCode.charAt(charIndex);
+        charIndex++;
+        setTimeout(typeCode, 22);
+      } else {
+        typingDone = true;
+      }
+    }
+    typeCode();
+
+    document.querySelectorAll('.color-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.color-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+
+        const theme = themes[btn.dataset.theme];
+        petalMaterials.forEach((mat, idx) => {
+          mat.color.setHex(theme.petals[idx]);
+          mat.emissive.setHex(theme.petals[idx]);
+        });
+        wireMaterials.forEach((mat) => mat.color.setHex(theme.wire));
+        tipMaterials.forEach((mat) => mat.color.setHex(theme.core));
+        pointLight.color.setHex(theme.light);
+        particlesMat.color.setHex(theme.particles);
+
+        document.body.style.background = theme.bg;
+        document.getElementById('code-panel').style.borderColor = theme.border;
+        document.getElementById('file-title').style.color = `#${theme.particles.toString(16).padStart(6, '0')}`;
+
+        currentCode = getCodeText(theme.hexStr);
+        if (typingDone) {
+          codeDisplay.textContent = currentCode;
+        }
+      });
+    });
+
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const elapsed = clock.getElapsedTime();
+      bouquet.rotation.y = Math.sin(elapsed * 0.5) * 0.25;
+      flowers.forEach((flower, idx) => {
+        flower.userData.petals.forEach((p, pIdx) => {
+          p.mesh.rotation.x = p.baseAngle + Math.sin(elapsed * 1.5 + idx + pIdx * 0.3) * 0.05;
+        });
+      });
+      particlesMesh.rotation.y = elapsed * 0.08;
+      controls.update();
+      composer.render();
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      composer.setSize(window.innerWidth, window.innerHeight);
+      bouquet.position.x = window.innerWidth > 700 ? 1.8 : 0;
+      bouquet.position.y = window.innerWidth > 700 ? 0 : 1.2;
+    });
+
+    animate();
+  </script>
+</body>
+</html>
