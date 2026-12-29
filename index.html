@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>باقة الورود المضيئة 3D</title>
+  <style>
+    :root {
+      --bg-dark: #07060d;
+      --panel-bg: rgba(14, 14, 24, 0.88);
+      --border: rgba(255, 255, 255, 0.12);
+      --accent: #ff4fa3;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 45%, #161028 0%, #07060d 72%);
+      color: var(--text);
+      font-family: 'Segoe UI', Tahoma, system-ui, sans-serif;
+    }
+
+    #app {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+    }
+
+    #canvas-wrap {
+      position: relative;
+      flex: 1;
+      height: 100%;
+      overflow: hidden;
+      cursor: grab;
+    }
+    #canvas-wrap:active { cursor: grabbing; }
+
+    canvas { display: block; width: 100%; height: 100%; }
+
+    /* الشريط العلوي */
+    .topbar {
+      position: fixed;
+      top: 14px;
+      right: 16px;
+      left: 16px;
+      z-index: 20;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+    }
+
+    .topbar-group {
+      display: flex;
+      gap: 8px;
+      pointer-events: auto;
+      flex-wrap: wrap;
+    }
+
+    .title-badge {
+      background: rgba(14, 14, 24, 0.7);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      box-shadow: 0 6px 24px rgba(0,0,0,0.35);
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 12px var(--accent);
+    }
+
+    .btn {
+      background: rgba(18, 18, 32, 0.8);
+      backdrop-filter: blur(12px);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 8px 14px;
+      border-radius: 10px;
+      font-size: 0.83rem;
+      cursor: pointer;
+      transition: 0.2s ease;
+    }
+
+    .btn:hover {
+      border-color: var(--accent);
+      background: rgba(255, 79, 163, 0.16);
+    }
+
+    /* أزرار التحكم السفلية */
+    .controls {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(14, 14, 24, 0.78);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      padding: 10px 16px;
+      border-radius: 999px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.45);
+      flex-wrap: wrap;
+      justify-content: center;
+      max-width: 92vw;
+    }
+
+    .swatch {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 2px solid rgba(255,255,255,0.25);
+      cursor: pointer;
+      transition: transform 0.2s, border-color 0.2s;
+    }
+    .swatch:hover { transform: scale(1.15); }
+    .swatch.active {
+      border-color: #fff;
+      transform: scale(1.18);
+      box-shadow: 0 0 12px currentColor;
+    }
+
+    .divider {
+      width: 1px;
+      height: 22px;
+      background: var(--border);
+    }
+
+    .range-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    .range-wrap input {
+      width: 72px;
+      accent-color: var(--accent);
+    }
+
+    /* لوحة عارض الكود الجانبية */
+    #code-panel {
+      position: fixed;
+      top: 66px;
+      bottom: 78px;
+      width: 390px;
+      max-width: 90vw;
+      background: var(--panel-bg);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      z-index: 25;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 16px 40px rgba(0,0,0,0.5);
+      transition: transform 0.28s ease, opacity 0.28s ease;
+    }
+
+    #code-panel.left { left: 16px; right: auto; }
+    #code-panel.right { right: 16px; left: auto; }
+    #code-panel.hidden {
+      opacity: 0;
+      pointer-events: none;
+      transform: scale(0.96);
+    }
+
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(255,255,255,0.03);
+    }
+
+    .tabs { display: flex; gap: 6px; }
+    .tab {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid transparent;
+      padding: 4px 10px;
+      border-radius: 8px;
+      font-size: 0.78rem;
+      cursor: pointer;
+    }
+    .tab.active {
+      color: #fff;
+      background: rgba(255,79,163,0.18);
+      border-color: rgba(255,79,163,0.45);
+    }
+
+    .copy-btn {
+      background: rgba(255,255,255,0.08);
+      color: #fff;
+      border: 1px solid var(--border);
+      padding: 5px 10px;
+      border-radius: 8px;
+      font-size: 0.76rem;
+      cursor: pointer;
+    }
+    .copy-btn:hover { background: var(--accent); border-color: var(--accent); }
+
+    pre#code-view {
+      flex: 1;
+      margin: 0;
+      padding: 14px;
+      overflow: auto;
+      direction: ltr;
+      text-align: left;
+      font-family: 'Fira Code', 'Consolas', monospace;
+      font-size: 0.76rem;
+      line-height: 1.55;
+      color: #cbd5e1;
+      white-space: pre;
+    }
+
+    @media (max-width: 640px) {
+      .title-badge { font-size: 0.8rem; padding: 6px 12px; }
+      #code-panel { width: calc(100vw - 32px); top: 62px; bottom: 92px; }
+      .controls { padding: 8px 12px; gap: 8px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <div id="canvas-wrap"></div>
+
+    <div class="topbar">
+      <div class="title-badge">
+        <span class="dot" id="status-dot"></span>
+        باقة الورود المضيئة 3D
+      </div>
+      <div class="topbar-group">
+        <button class="btn" id="toggle-side">نقل الكود لليمين</button>
+        <button class="btn" id="toggle-panel">إخفاء الكود</button>
+      </div>
+    </div>
+
+    <aside id="code-panel" class="left">
+      <div class="panel-header">
+        <div class="tabs">
+          <button class="tab active" data-tab="all">الكل</button>
+          <button class="tab" data-tab="html">HTML</button>
+          <button class="tab" data-tab="css">CSS</button>
+          <button class="tab" data-tab="js">JS</button>
+        </div>
+        <button class="copy-btn" id="copy-code">نسخ الكود</button>
+      </div>
+      <pre id="code-view"></pre>
+    </aside>
+
+    <div class="controls">
+      <button class="swatch active" data-palette="pink" style="background:#ff4fa3; color:#ff4fa3;" title="وردي"></button>
+      <button class="swatch" data-palette="purple" style="background:#a855f7; color:#a855f7;" title="بنفسجي"></button>
+      <button class="swatch" data-palette="cyan" style="background:#22d3ee; color:#22d3ee;" title="سماوي"></button>
+      <button class="swatch" data-palette="gold" style="background:#fbbf24; color:#fbbf24;" title="ذهبي"></button>
+      <button class="swatch" data-palette="rainbow" style="background:conic-gradient(#ff4fa3,#fbbf24,#22d3ee,#a855f7,#ff4fa3); color:#fff;" title="متعدد"></button>
+      <div class="divider"></div>
+      <button class="btn" id="toggle-rotate">إيقاف الدوران</button>
+      <div class="range-wrap">
+        <span>النبض</span>
+        <input type="range" id="pulse-speed" min="0.4" max="3" step="0.1" value="1.3">
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+  <script>
+    const wrap = document.getElementById('canvas-wrap');
+    const scene = new THREE.Scene();
+
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.set(0, 3.2, 9.6);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    wrap.appendChild(renderer.domElement);
+
+    // إضاءة المشهد
+    const ambientLight = new THREE.AmbientLight(0xffffff, 0.55);
+    scene.add(ambientLight);
+
+    const keyLight = new THREE.PointLight(0xff4fa3, 2.8, 30);
+    keyLight.position.set(0, 5, 6);
+    scene.add(keyLight);
+
+    const rimLight = new THREE.PointLight(0x7c3aed, 2.0, 25);
+    rimLight.position.set(-5, 3, -5);
+    scene.add(rimLight);
+
+    const bouquetGroup = new THREE.Group();
+    bouquetGroup.position.y = -1.6;
+    scene.add(bouquetGroup);
+
+    // لوحات الألوان
+    const palettes = {
+      pink: ['#ff4fa3', '#ff85c0', '#ec4899', '#fbcfe8'],
+      purple: ['#a855f7', '#c084fc', '#7e22ce', '#f0abfc'],
+      cyan: ['#22d3ee', '#38bdf8', '#0ea5e9', '#a5f3fc'],
+      gold: ['#fbbf24', '#f59e0b', '#fcd34d', '#fef3c7'],
+      rainbow: ['#ff4fa3', '#22d3ee', '#fbbf24', '#a855f7', '#34d399']
+    };
+
+    const petalMaterials = [];
+    const stemMat = new THREE.MeshStandardMaterial({
+      color: 0x0f766e,
+      emissive: 0x064e3b,
+      emissiveIntensity: 0.35,
+      roughness: 0.5
+    });
+
+    const leafMat = new THREE.MeshStandardMaterial({
+      color: 0x10b981,
+      emissive: 0x047857,
+      emissiveIntensity: 0.4,
+      side: THREE.DoubleSide,
+      roughness: 0.4
+    });
+
+    const ribbonMat = new THREE.MeshStandardMaterial({
+      color: 0xff4fa3,
+      emissive: 0xff4fa3,
+      emissiveIntensity: 0.7,
+      roughness: 0.25,
+      metalness: 0.4
+    });
+
+    // إنشاء وردة ثلاثية الأبعاد
+    function createRose(colorHex, scale = 1) {
+      const rose = new THREE.Group();
+      const mat = new THREE.MeshStandardMaterial({
+        color: colorHex,
+        emissive: colorHex,
+        emissiveIntensity: 0.65,
+        roughness: 0.3,
+        metalness: 0.15,
+        side: THREE.DoubleSide
+      });
+      petalMaterials.push(mat);
+
+      const coreGeo = new THREE.SphereGeometry(0.18 * scale, 12, 12);
+      const core = new THREE.Mesh(coreGeo, mat);
+      rose.add(core);
+
+      const petalGeo = new THREE.SphereGeometry(0.32 * scale, 12, 10, 0, Math.PI * 0.85, 0, Math.PI * 0.75);
+      const layers = [
+        { count: 5, radius: 0.14 * scale, tilt: 0.45, y: 0.04 * scale },
+        { count: 7, radius: 0.26 * scale, tilt: 0.82, y: 0.02 * scale },
+        { count: 9, radius: 0.38 * scale, tilt: 1.15, y: -0.02 * scale }
+      ];
+
+      layers.forEach((layer, idx) => {
+        for (let i = 0; i < layer.count; i++) {
+          const angle = (i / layer.count) * Math.PI * 2 + idx * 0.4;
+          const p = new THREE.Mesh(petalGeo, mat);
+          p.position.set(Math.cos(angle) * layer.radius, layer.y, Math.sin(angle) * layer.radius);
+          p.rotation.y = -angle + Math.PI / 2;
+          p.rotation.x = layer.tilt;
+          p.scale.set(0.95, 1.1, 0.55);
+          rose.add(p);
+        }
+      });
+
+      return rose;
+    }
+
+    // بناء 17 وردة مرتبة كباقة كبيرة
+    const flowerPositions = [
+      { r: 0, h: 4.5, s: 1.12 },
+      ...Array.from({ length: 6 }, (_, i) => {
+        const a = (i / 6) * Math.PI * 2;
+        return { x: Math.cos(a) * 1.15, z: Math.sin(a) * 1.15, h: 4.15, s: 0.98 };
+      }),
+      ...Array.from({ length: 10 }, (_, i) => {
+        const a = (i / 10) * Math.PI * 2 + 0.2;
+        return { x: Math.cos(a) * 2.25, z: Math.sin(a) * 2.25, h: 3.55, s: 0.9 };
+      })
+    ];
+
+    flowerPositions.forEach((pos, idx) => {
+      const x = pos.x || 0;
+      const z = pos.z || 0;
+      const y = pos.h;
+
+      // الساق
+      const start = new THREE.Vector3(x * 0.14, 0, z * 0.14);
+      const mid = new THREE.Vector3(x * 0.55, y * 0.5, z * 0.55);
+      const end = new THREE.Vector3(x, y, z);
+      const curve = new THREE.QuadraticBezierCurve3(start, mid, end);
+      const stemGeo = new THREE.TubeGeometry(curve, 12, 0.045, 8, false);
+      bouquetGroup.add(new THREE.Mesh(stemGeo, stemMat));
+
+      // الوردة
+      const color = palettes.pink[idx % palettes.pink.length];
+      const rose = createRose(color, pos.s);
+      rose.position.copy(end);
+      rose.lookAt(x * 2.2, y + 1.8, z * 2.2);
+      bouquetGroup.add(rose);
+
+      // أوراق خضراء
+      if (idx % 2 === 0) {
+        const leafGeo = new THREE.SphereGeometry(0.28, 10, 6);
+        const leaf = new THREE.Mesh(leafGeo, leafMat);
+        leaf.scale.set(0.45, 0.12, 1.45);
+        leaf.position.set(x * 0.72, y * 0.62, z * 0.72);
+        leaf.lookAt(x * 3, y * 0.9, z * 3);
+        bouquetGroup.add(leaf);
+      }
+    });
+
+    // شريط الساتان المتوهج
+    const ribbonGeo = new THREE.TorusGeometry(0.48, 0.1, 14, 48);
+    const ribbon = new THREE.Mesh(ribbonGeo, ribbonMat);
+    ribbon.rotation.x = Math.PI / 2;
+    ribbon.position.y = 1.15;
+    bouquetGroup.add(ribbon);
+
+    // جزيئات ضوئية سحرية
+    const particleCount = 180;
+    const pPos = new Float32Array(particleCount * 3);
+    for (let i = 0; i < particleCount; i++) {
+      const r = 1.5 + Math.random() * 4.2;
+      const a = Math.random() * Math.PI * 2;
+      pPos[i * 3] = Math.cos(a) * r;
+      pPos[i * 3 + 1] = Math.random() * 6.5 - 1.5;
+      pPos[i * 3 + 2] = Math.sin(a) * r;
+    }
+    const pGeo = new THREE.BufferGeometry();
+    pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+    const pMat = new THREE.PointsMaterial({
+      color: 0xff85c0,
+      size: 0.08,
+      transparent: true,
+      opacity: 0.85
+    });
+    const particles = new THREE.Points(pGeo, pMat);
+    scene.add(particles);
+
+    // التفاعل بالماوس واللمس
+    let isDragging = false;
+    let prevX = 0, prevY = 0;
+    let targetRotY = 0, targetRotX = 0.12;
+    let autoRotate = true;
+    let pulseSpeed = 1.3;
+
+    wrap.addEventListener('pointerdown', (e) => {
+      isDragging = true;
+      prevX = e.clientX;
+      prevY = e.clientY;
+    });
+    window.addEventListener('pointerup', () => isDragging = false);
+    window.addEventListener('pointermove', (e) => {
+      if (!isDragging) return;
+      const dx = e.clientX - prevX;
+      const dy = e.clientY - prevY;
+      targetRotY += dx * 0.008;
+      targetRotX = Math.max(-0.5, Math.min(0.65, targetRotX + dy * 0.005));
+      prevX = e.clientX;
+      prevY = e.clientY;
+    });
+    wrap.addEventListener('wheel', (e) => {
+      camera.position.z = Math.max(5.8, Math.min(14, camera.position.z + e.deltaY * 0.005));
+    });
+
+    // تغيير لوحة الألوان
+    function setPalette(name) {
+      const colors = palettes[name] || palettes.pink;
+      petalMaterials.forEach((mat, i) => {
+        const c = new THREE.Color(colors[i % colors.length]);
+        mat.color.copy(c);
+        mat.emissive.copy(c);
+      });
+      const main = colors[0];
+      keyLight.color.set(main);
+      ribbonMat.color.set(main);
+      ribbonMat.emissive.set(main);
+      pMat.color.set(colors[1] || main);
+      document.documentElement.style.setProperty('--accent', main);
+      document.getElementById('status-dot').style.background = main;
+      document.getElementById('status-dot').style.boxShadow = `0 0 12px ${main}`;
+    }
+
+    document.querySelectorAll('.swatch').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.swatch').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        setPalette(btn.dataset.palette);
+      });
+    });
+
+    document.getElementById('toggle-rotate').addEventListener('click', (e) => {
+      autoRotate = !autoRotate;
+      e.target.textContent = autoRotate ? 'إيقاف الدوران' : 'تشغيل الدوران';
+    });
+
+    document.getElementById('pulse-speed').addEventListener('input', (e) => {
+      pulseSpeed = parseFloat(e.target.value);
+    });
+
+    // التحكم بلوحة الكود الجانبية
+    const panel = document.getElementById('code-panel');
+    const codeView = document.getElementById('code-view');
+    const toggleSide = document.getElementById('toggle-side');
+    const togglePanel = document.getElementById('toggle-panel');
+
+    toggleSide.addEventListener('click', () => {
+      if (panel.classList.contains('left')) {
+        panel.classList.remove('left');
+        panel.classList.add('right');
+        toggleSide.textContent = 'نقل الكود لليسار';
+      } else {
+        panel.classList.remove('right');
+        panel.classList.add('left');
+        toggleSide.textContent = 'نقل الكود لليمين';
+      }
+    });
+
+    togglePanel.addEventListener('click', () => {
+      panel.classList.toggle('hidden');
+      togglePanel.textContent = panel.classList.contains('hidden') ? 'إظهار الكود' : 'إخفاء الكود';
+    });
+
+    function getSource(tab) {
+      const full = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+      if (tab === 'html') return document.getElementById('app').outerHTML;
+      if (tab === 'css') return document.querySelector('style').innerHTML.trim();
+      if (tab === 'js') return document.querySelectorAll('script')[1].innerHTML.trim();
+      return full;
+    }
+
+    let currentTab = 'all';
+    codeView.textContent = getSource('all');
+
+    document.querySelectorAll('.tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        tab.classList.add('active');
+        currentTab = tab.dataset.tab;
+        codeView.textContent = getSource(currentTab);
+      });
+    });
+
+    document.getElementById('copy-code').addEventListener('click', (e) => {
+      navigator.clipboard.writeText(getSource(currentTab));
+      const old = e.target.textContent;
+      e.target.textContent = 'تم النسخ ✓';
+      setTimeout(() => e.target.textContent = old, 1500);
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // حلقة الحركة
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const t = clock.getElapsedTime();
+
+      if (autoRotate && !isDragging) targetRotY += 0.004;
+      bouquetGroup.rotation.y += (targetRotY - bouquetGroup.rotation.y) * 0.08;
+      bouquetGroup.rotation.x += (targetRotX - bouquetGroup.rotation.x) * 0.08;
+      bouquetGroup.position.y = -1.6 + Math.sin(t * 1.1) * 0.1;
+
+      const glow = 0.55 + Math.sin(t * pulseSpeed) * 0.25;
+      petalMaterials.forEach(mat => mat.emissiveIntensity = glow);
+      ribbonMat.emissiveIntensity = 0.65 + Math.sin(t * pulseSpeed) * 0.2;
+
+      particles.rotation.y = t * 0.06;
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>
